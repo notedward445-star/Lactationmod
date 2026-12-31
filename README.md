@@ -5,3 +5,5 @@ Each player's milk gives 2 random effects (good or bad) for 1:00. They are rolle
 Villager milk acts like normal milk.
 
 Requires Fabric Loader and Fabric API.
+
+`/selfmilk` gives you a bucket of your own milk (no empty bucket needed).

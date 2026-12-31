@@ -5,14 +5,17 @@ import java.util.Collections;
 import java.util.List;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
@@ -48,6 +51,16 @@ public class LactationMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
+				dispatcher.register(Commands.literal("selfmilk").executes(context -> {
+					ServerPlayer player = context.getSource().getPlayerOrException();
+					ItemStack milk = playerMilk(player);
+					if (!player.getInventory().add(milk)) {
+						player.drop(milk, false); // inventory full
+					}
+					return 1;
+				})));
+
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			ItemStack held = player.getItemInHand(hand);
 			if (player.isSpectator() || !held.is(Items.BUCKET)) {
