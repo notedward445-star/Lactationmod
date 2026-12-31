@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "lactationmod",
+	"version": "${version}",
+	"name": "Lactation Mod",
+	"description": "Milk players and adult villagers with a bucket. Player milk grants Strength, Regeneration and Absorption.",
+	"environment": "*",
+	"entrypoints": { "main": ["io.github.notedward445.lactationmod.LactationMod"] },
+	"depends": {
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
