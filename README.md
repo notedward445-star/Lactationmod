@@ -9,3 +9,5 @@ Requires Fabric Loader and Fabric API.
 `/selfmilk` gives you a bucket of your own milk (no empty bucket needed).
 
 Hold right-click on another player with player milk to feed it to them. Install the mod on the server and on each player's game.
+
+**Lactation** enchantment (bows and crossbows): shoots player milk from your inventory instead of an arrow and applies its effects to whatever it hits. Found on enchanting tables, and 10% of enchanted books in chests become Lactation (on top of normal random rolls).

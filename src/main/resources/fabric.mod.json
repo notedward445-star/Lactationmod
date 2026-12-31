@@ -6,6 +6,7 @@
 	"description": "Milk players and adult villagers with a bucket. Player milk gives effects unique to each player.",
 	"environment": "*",
 	"entrypoints": { "main": ["io.github.notedward445.lactationmod.LactationMod"] },
+	"mixins": ["lactationmod.mixins.json"],
 	"depends": {
 		"fabricloader": ">=0.19.5",
 		"minecraft": "~26.3",

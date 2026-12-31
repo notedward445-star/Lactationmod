@@ -12,10 +12,12 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -34,6 +36,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 
 public class LactationMod implements ModInitializer {
@@ -57,6 +60,24 @@ public class LactationMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		// Some chests only roll set enchantments, so any chest book has a chance to become Lactation
+		LootTableEvents.MODIFY_DROPS.register((table, context, drops) -> {
+			boolean chest = table.unwrapKey()
+					.map(key -> key.identifier().getPath().startsWith("chests/"))
+					.orElse(false);
+			if (!chest) {
+				return;
+			}
+			for (ItemStack drop : drops) {
+				if (drop.is(Items.ENCHANTED_BOOK) && context.getRandom().nextFloat() < BOOK_CHANCE) {
+					ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+					enchantments.set(context.getLevel().registryAccess()
+							.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(MilkAmmo.LACTATION), 1);
+					drop.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+				}
+			}
+		});
+
 		CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
 				dispatcher.register(Commands.literal("selfmilk").executes(context -> {
 					ServerPlayer player = context.getSource().getPlayerOrException();
@@ -70,7 +91,7 @@ public class LactationMod implements ModInitializer {
 
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			ItemStack held = player.getItemInHand(hand);
-			if (!player.isSpectator() && entity instanceof Player target && isPlayerMilk(held)) {
+			if (!player.isSpectator() && entity instanceof Player target && MilkAmmo.isPlayerMilk(held)) {
 				if (!level.isClientSide()) {
 					feed(player, target, hand, level);
 				}
@@ -102,18 +123,13 @@ public class LactationMod implements ModInitializer {
 		});
 	}
 
+	private static final float BOOK_CHANCE = 0.1F;
+
 	// Ticks of holding right-click needed, about the same as drinking
 	private static final int FEED_TICKS = 32;
 	private static final Map<UUID, Feeding> FEEDING = new HashMap<>();
 
 	private record Feeding(UUID target, long start, long last) {
-	}
-
-	// Player milk is a milk bucket whose drink effect we replaced with status effects
-	private static boolean isPlayerMilk(ItemStack stack) {
-		Consumable consumable = stack.get(DataComponents.CONSUMABLE);
-		return stack.is(Items.MILK_BUCKET) && consumable != null && consumable.onConsumeEffects()
-				.stream().anyMatch(effect -> effect instanceof ApplyStatusEffectsConsumeEffect);
 	}
 
 	// Called repeatedly while right-click is held on a player
