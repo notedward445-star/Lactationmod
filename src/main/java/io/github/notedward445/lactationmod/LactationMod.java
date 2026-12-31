@@ -55,9 +55,7 @@ public class LactationMod implements ModInitializer {
 				dispatcher.register(Commands.literal("selfmilk").executes(context -> {
 					ServerPlayer player = context.getSource().getPlayerOrException();
 					ItemStack milk = playerMilk(player);
-					if (!player.getInventory().add(milk)) {
-						player.drop(milk, false); // inventory full
-					}
+					player.getInventory().placeItemBackInInventory(milk); // drops it if full
 					return 1;
 				})));
 
