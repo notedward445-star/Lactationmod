@@ -7,3 +7,5 @@ Villager milk acts like normal milk.
 Requires Fabric Loader and Fabric API.
 
 `/selfmilk` gives you a bucket of your own milk (no empty bucket needed).
+
+Hold right-click on another player with player milk to feed it to them. Install the mod on the server and on each player's game.

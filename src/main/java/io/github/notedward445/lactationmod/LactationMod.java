@@ -2,7 +2,10 @@ package io.github.notedward445.lactationmod;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -18,6 +21,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -27,8 +31,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
+import net.minecraft.world.level.Level;
 
 public class LactationMod implements ModInitializer {
 	private static final int EFFECT_TICKS = 20 * 60; // 1 minute
@@ -64,6 +70,12 @@ public class LactationMod implements ModInitializer {
 
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
 			ItemStack held = player.getItemInHand(hand);
+			if (!player.isSpectator() && entity instanceof Player target && isPlayerMilk(held)) {
+				if (!level.isClientSide()) {
+					feed(player, target, hand, level);
+				}
+				return InteractionResult.SUCCESS; // stops the feeder drinking it
+			}
 			if (player.isSpectator() || !held.is(Items.BUCKET)) {
 				return InteractionResult.PASS;
 			}
@@ -88,6 +100,40 @@ public class LactationMod implements ModInitializer {
 			player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, milk));
 			return InteractionResult.SUCCESS;
 		});
+	}
+
+	// Ticks of holding right-click needed, about the same as drinking
+	private static final int FEED_TICKS = 32;
+	private static final Map<UUID, Feeding> FEEDING = new HashMap<>();
+
+	private record Feeding(UUID target, long start, long last) {
+	}
+
+	// Player milk is a milk bucket whose drink effect we replaced with status effects
+	private static boolean isPlayerMilk(ItemStack stack) {
+		Consumable consumable = stack.get(DataComponents.CONSUMABLE);
+		return stack.is(Items.MILK_BUCKET) && consumable != null && consumable.onConsumeEffects()
+				.stream().anyMatch(effect -> effect instanceof ApplyStatusEffectsConsumeEffect);
+	}
+
+	// Called repeatedly while right-click is held on a player
+	private static void feed(Player feeder, Player target, InteractionHand hand, Level level) {
+		long now = level.getGameTime();
+		Feeding feeding = FEEDING.get(feeder.getUUID());
+		// Start over if the button was released or the target changed
+		if (feeding == null || !feeding.target().equals(target.getUUID()) || now - feeding.last() > 8) {
+			feeding = new Feeding(target.getUUID(), now, now);
+		}
+
+		if (now - feeding.start() < FEED_TICKS) {
+			FEEDING.put(feeder.getUUID(), new Feeding(feeding.target(), feeding.start(), now));
+			return;
+		}
+
+		FEEDING.remove(feeder.getUUID());
+		ItemStack held = feeder.getItemInHand(hand);
+		held.get(DataComponents.CONSUMABLE).onConsume(level, target, held.copy());
+		feeder.setItemInHand(hand, ItemUtils.createFilledResult(held, feeder, new ItemStack(Items.BUCKET)));
 	}
 
 	private static ItemStack playerMilk(Player source) {
