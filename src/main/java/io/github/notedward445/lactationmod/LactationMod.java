@@ -1,13 +1,22 @@
 package io.github.notedward445.lactationmod;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -19,10 +28,23 @@ import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 
 public class LactationMod implements ModInitializer {
-	// Effect length in ticks (20 ticks = 1 second)
-	private static final int STRENGTH_TICKS = 20 * 60;
-	private static final int REGENERATION_TICKS = 20 * 15;
-	private static final int ABSORPTION_TICKS = 20 * 120;
+	private static final int EFFECT_TICKS = 20 * 60; // 1 minute
+	private static final int EFFECTS_PER_PLAYER = 2;
+
+	private static final List<Holder<MobEffect>> POOL = List.of(
+			MobEffects.SPEED, MobEffects.SLOWNESS, MobEffects.HASTE, MobEffects.MINING_FATIGUE,
+			MobEffects.STRENGTH, MobEffects.WEAKNESS, MobEffects.JUMP_BOOST, MobEffects.SLOW_FALLING,
+			MobEffects.REGENERATION, MobEffects.RESISTANCE, MobEffects.ABSORPTION,
+			MobEffects.FIRE_RESISTANCE, MobEffects.WATER_BREATHING, MobEffects.NIGHT_VISION,
+			MobEffects.INVISIBILITY, MobEffects.GLOWING, MobEffects.LUCK,
+			MobEffects.HUNGER, MobEffects.NAUSEA, MobEffects.POISON);
+
+	// Saved with the player, and kept after death
+	private static final AttachmentType<List<Holder<MobEffect>>> MILK_EFFECTS = AttachmentRegistry.create(
+			Identifier.fromNamespaceAndPath("lactationmod", "milk_effects"),
+			builder -> builder
+					.persistent(BuiltInRegistries.MOB_EFFECT.holderByNameCodec().listOf())
+					.copyOnDeath());
 
 	@Override
 	public void onInitialize() {
@@ -30,6 +52,12 @@ public class LactationMod implements ModInitializer {
 			ItemStack held = player.getItemInHand(hand);
 			if (player.isSpectator() || !held.is(Items.BUCKET)) {
 				return InteractionResult.PASS;
+			}
+
+			// The server rolls and saves the effects, so it does the milking
+			if (level.isClientSide()) {
+				return entity instanceof Player || entity instanceof Villager v && !v.isBaby()
+						? InteractionResult.SUCCESS : InteractionResult.PASS;
 			}
 
 			ItemStack milk;
@@ -42,7 +70,7 @@ public class LactationMod implements ModInitializer {
 				return InteractionResult.PASS;
 			}
 
-			player.playSound(SoundEvents.COW_MILK, 1.0F, 1.0F);
+			level.playSound(null, entity.blockPosition(), SoundEvents.COW_MILK, SoundSource.PLAYERS, 1.0F, 1.0F);
 			player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, milk));
 			return InteractionResult.SUCCESS;
 		});
@@ -52,13 +80,23 @@ public class LactationMod implements ModInitializer {
 		ItemStack milk = new ItemStack(Items.MILK_BUCKET);
 		milk.set(DataComponents.ITEM_NAME,
 				Component.literal(source.getName().getString() + "'s Milk"));
-		// Replaces vanilla milk's "clear all effects" with the three buffs
+		// Replaces vanilla milk's "clear all effects" with this player's own effects
 		milk.set(DataComponents.CONSUMABLE, Consumables.defaultDrink()
-				.onConsume(new ApplyStatusEffectsConsumeEffect(List.of(
-						new MobEffectInstance(MobEffects.STRENGTH, STRENGTH_TICKS),
-						new MobEffectInstance(MobEffects.REGENERATION, REGENERATION_TICKS),
-						new MobEffectInstance(MobEffects.ABSORPTION, ABSORPTION_TICKS))))
+				.onConsume(new ApplyStatusEffectsConsumeEffect(effectsOf(source).stream()
+						.map(effect -> new MobEffectInstance(effect, EFFECT_TICKS))
+						.toList()))
 				.build());
 		return milk;
+	}
+
+	private static List<Holder<MobEffect>> effectsOf(Player player) {
+		List<Holder<MobEffect>> effects = player.getAttached(MILK_EFFECTS);
+		if (effects == null) {
+			List<Holder<MobEffect>> shuffled = new ArrayList<>(POOL);
+			Collections.shuffle(shuffled);
+			effects = List.copyOf(shuffled.subList(0, EFFECTS_PER_PLAYER));
+			player.setAttached(MILK_EFFECTS, effects);
+		}
+		return effects;
 	}
 }

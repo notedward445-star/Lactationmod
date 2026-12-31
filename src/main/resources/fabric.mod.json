@@ -3,7 +3,7 @@
 	"id": "lactationmod",
 	"version": "${version}",
 	"name": "Lactation Mod",
-	"description": "Milk players and adult villagers with a bucket. Player milk grants Strength, Regeneration and Absorption.",
+	"description": "Milk players and adult villagers with a bucket. Player milk gives effects unique to each player.",
 	"environment": "*",
 	"entrypoints": { "main": ["io.github.notedward445.lactationmod.LactationMod"] },
 	"depends": {
